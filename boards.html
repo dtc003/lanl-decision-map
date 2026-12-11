@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>By Board · Decision Architecture (spoofed LANL model)</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:18px;align-items:start}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:14px 16px;margin-bottom:14px}
+  .controls .lbl{font-family:var(--mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+  .mapwrap{padding:8px;position:relative}
+  svg#map{width:100%;height:auto;display:block}
+  .tier-label{font-family:var(--mono);font-size:10px;letter-spacing:.14em;fill:var(--dim);text-transform:uppercase}
+  .tier-band{fill:#0d1420}
+  .node rect{fill:var(--panel2);stroke:var(--line2);stroke-width:1.2;transition:all .2s}
+  .node{cursor:pointer}
+  .node:hover rect{stroke:var(--text)}
+  .node.sel rect{stroke:var(--accent);stroke-width:2}
+  .node.dim{opacity:.22}
+  .node.on rect{fill:#1d2b45;stroke:var(--accent2)}
+  .node .ab{font-family:var(--mono);font-weight:600;font-size:13px;fill:var(--text)}
+  .node .nm{font-size:9.5px;fill:var(--muted)}
+  .node .typ{font-family:var(--mono);font-size:8.5px;fill:var(--dim);letter-spacing:.08em}
+  .edge{fill:none;stroke:#2a3a57;stroke-width:1;transition:opacity .2s}
+  .edge.dim{opacity:.08}
+  .edge.hl{stroke:var(--accent2);opacity:.95}
+  .flow{fill:none;stroke-width:2.4;stroke-linecap:round}
+  .flow.future{stroke-dasharray:4 5;opacity:.45}
+  .badge circle{stroke:#0a0f18;stroke-width:2}
+  .badge text{font-family:var(--mono);font-size:10px;font-weight:600;fill:#0a0f18;text-anchor:middle;dominant-baseline:central}
+  .pulse{fill:#fff;filter:drop-shadow(0 0 6px #fff)}
+  .side{padding:18px;position:sticky;top:90px;max-height:calc(100vh - 110px);overflow:auto}
+  .steps{display:flex;gap:6px;overflow-x:auto;padding:12px 4px 4px}
+  .step{flex:none;min-width:130px;background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;transition:.15s}
+  .step.cur{border-color:var(--accent);background:#1a1710}
+  .step.done{opacity:.7}
+  .step .n{font-family:var(--mono);font-size:10px;color:var(--muted)}
+  .step .b{font-size:12.5px;font-weight:500;margin:2px 0 4px}
+  .flowbar{padding:12px 16px;margin-top:14px;display:none}
+  .flowbar.show{display:block}
+  .dec-row{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;cursor:pointer;background:var(--bg2);font-size:13px}
+  .dec-row:hover{border-color:var(--muted)}
+  .empty{color:var(--muted);font-size:13px}
+  .stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:12px 0}
+  .stat3 div{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+  .stat3 b{font-family:var(--mono);font-size:18px;display:block}
+  .stat3 span{font-size:11px;color:var(--muted)}
+  @media (max-width:1100px){.layout{grid-template-columns:1fr}.side{position:static;max-height:none}}
+</style>
+</head>
+<body data-page="boards">
+<main>
+  <div class="page-head">
+    <div><div class="eyebrow">View 01 · By Board</div><h1>How decisions travel through the boards</h1>
+      <p class="lede">Boards sit in tiers, from federal oversight down to review boards. Click a board for its charter, or pick a decision type to watch its route step by step.</p></div>
+  </div>
+
+  <div class="panel controls">
+    <span class="lbl">Decision type</span>
+    <div class="chips" id="catChips"></div>
+    <span style="flex:1"></span>
+    <select class="input" id="decSelect"><option value="">— Trace a specific decision —</option></select>
+  </div>
+
+  <div class="layout">
+    <div>
+      <div class="panel mapwrap"><svg id="map" viewBox="0 0 1060 590" role="img" aria-label="Board network"></svg></div>
+      <div class="panel flowbar" id="flowbar">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+          <div style="flex:1;min-width:220px"><div class="eyebrow" id="fbCat"></div><div style="font-weight:600" id="fbName"></div></div>
+          <button class="btn ghost" id="prevBtn">◀ Prev</button>
+          <button class="btn" id="playBtn">▶ Play route</button>
+          <button class="btn ghost" id="nextBtn">Next ▶</button>
+          <a class="btn ghost" id="openDec" style="text-decoration:none">Decision card ↗</a>
+        </div>
+        <div class="steps" id="steps"></div>
+      </div>
+      <div class="legend" style="margin-top:12px">
+        <span><span class="role Initiate">INIT</span>Initiate</span><span><span class="role Review">REV</span>Review</span>
+        <span><span class="role Recommend">REC</span>Recommend</span><span><span class="role Decide">DEC</span>Decide</span>
+        <span><span class="role Approve">APP</span>Approve</span><span><span class="role Inform">INF</span>Inform</span>
+        <span style="margin-left:auto" class="small">Grey lines = all routing traffic between boards (thicker = more decision types)</span>
+      </div>
+    </div>
+    <aside class="panel side" id="side"></aside>
+  </div>
+</main>
+
+<script src="data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const {D,B,L,DEC,CAT,decisionsOfBoard,personCard,hash} = APP;
+const svg = document.getElementById("map");
+const NS = "http://www.w3.org/2000/svg";
+const el = (t,a={},p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e;};
+const ROLE_COLOR = {Initiate:"#7a9cf0",Review:"#d7b65d",Recommend:"#c98bdb",Decide:"#e8833a",Approve:"#e5655b",Inform:"#6b7a95"};
+
+/* ---------- layout ---------- */
+const W=1060, NW=150, NH=58;
+const tiers = [
+  {y:52,  label:"Federal oversight"},
+  {y:160, label:"Corporate governance"},
+  {y:272, label:"Executive"},
+  {y:400, label:"Councils"},
+  {y:530, label:"Review boards"}];
+const pos = {};
+tiers.forEach((t,ti)=>{
+  const row = D.boards.filter(b=>b.tier===ti);
+  const span = W-120, step = span/row.length;
+  row.forEach((b,i)=>{ pos[b.id] = {x: 110 + step*i + step/2 - 0, y:t.y}; });
+});
+
+// bands
+tiers.forEach((t,i)=>{
+  el("rect",{class:"tier-band",x:0,y:t.y-NH/2-14,width:W,height:NH+28,rx:8});
+  el("text",{class:"tier-label",x:14,y:t.y+4}).textContent = t.label.split(" ")[0];
+  el("text",{class:"tier-label",x:14,y:t.y+16}).textContent = t.label.split(" ").slice(1).join(" ");
+});
+
+/* ---------- aggregate edges ---------- */
+const agg = {};
+D.decisions.forEach(d=>{ for(let i=0;i<d.path.length-1;i++){ const a=d.path[i].board,b=d.path[i+1].board; if(a===b) continue;
+  const k=[a,b].sort().join("|"); (agg[k] ||= {a,b,n:0,decs:new Set()}); agg[k].n++; agg[k].decs.add(d.id);} });
+
+function curve(a,b,bend=0.18){
+  const p=pos[a],q=pos[b];
+  const ay = p.y + (q.y>p.y? NH/2 : q.y<p.y? -NH/2 : -NH/2);
+  const by = q.y + (q.y>p.y? -NH/2 : q.y<p.y? NH/2 : -NH/2);
+  const mx=(p.x+q.x)/2, my=(ay+by)/2, dx=q.x-p.x, dy=by-ay;
+  let cx = mx - dy*bend, cy = my + dx*bend;
+  if(p.y===q.y){ cy = p.y - NH/2 - 40 - Math.abs(dx)*0.12; cx = mx; }
+  return `M${p.x},${ay} Q${cx},${cy} ${q.x},${by}`;
+}
+const gEdges = el("g");
+const edgeEls = Object.values(agg).map(e=>{
+  const path = el("path",{class:"edge",d:curve(e.a,e.b,0.12),"stroke-width":Math.min(1+e.n*0.55,5)},gEdges);
+  path._e = e; return path;
+});
+const gFlow = el("g");
+const gNodes = el("g");
+const gBadges = el("g");
+
+/* ---------- nodes ---------- */
+const nodeEls = {};
+D.boards.forEach(b=>{
+  const p=pos[b.id];
+  const g = el("g",{class:"node",transform:`translate(${p.x-NW/2},${p.y-NH/2})`,tabindex:0},gNodes);
+  el("rect",{width:NW,height:NH,rx:9},g);
+  el("text",{class:"ab",x:12,y:22},g).textContent=b.abbr;
+  el("text",{class:"typ",x:NW-10,y:20,"text-anchor":"end"},g).textContent=b.type.toUpperCase();
+  const words=b.name.split(" "); let l1="",l2="";
+  for(const w of words){ if((l1+" "+w).trim().length<=26 && !l2) l1=(l1+" "+w).trim(); else l2=(l2+" "+w).trim(); }
+  if(l2.length>27) l2=l2.slice(0,26)+"…";
+  el("text",{class:"nm",x:12,y:37},g).textContent=l1;
+  el("text",{class:"nm",x:12,y:49},g).textContent=l2;
+  g.addEventListener("click",()=>selectBoard(b.id));
+  g.addEventListener("keydown",e=>{if(e.key==="Enter")selectBoard(b.id)});
+  nodeEls[b.id]=g;
+});
+
+/* ---------- controls ---------- */
+const catChips=document.getElementById("catChips");
+let state={cat:null,dec:null,board:null,step:-1,timer:null};
+catChips.innerHTML = `<span class="chip on" data-c="">All</span>` + D.categories.map(c=>`<span class="chip" data-c="${c.id}"><span class="dot" style="background:${c.color}"></span>${c.name}</span>`).join("");
+catChips.onclick=e=>{const c=e.target.closest(".chip");if(!c)return;setCat(c.dataset.c||null);};
+const sel=document.getElementById("decSelect");
+D.categories.forEach(c=>{const og=document.createElement("optgroup");og.label=c.name;
+  D.decisions.filter(d=>d.category===c.id).forEach(d=>{const o=document.createElement("option");o.value=d.id;o.textContent=`${d.id} · ${d.name}`;og.appendChild(o)});sel.appendChild(og)});
+sel.onchange=()=>sel.value?traceDecision(sel.value):clearTrace();
+
+function setCat(c){
+  state.cat=c; clearTrace(false);
+  [...catChips.children].forEach(ch=>ch.classList.toggle("on",(ch.dataset.c||null)===c));
+  if(!c){ edgeEls.forEach(p=>{p.classList.remove("dim","hl");p.style.stroke="";}); Object.values(nodeEls).forEach(n=>n.classList.remove("dim","on")); renderSide(); return; }
+  const decs=D.decisions.filter(d=>d.category===c), ids=new Set(decs.map(d=>d.id));
+  const used=new Set(decs.flatMap(d=>d.path.map(s=>s.board)));
+  edgeEls.forEach(p=>{const hit=[...p._e.decs].some(x=>ids.has(x)); p.classList.toggle("dim",!hit); p.classList.toggle("hl",hit); p.style.stroke=hit?CAT[c].color:"";});
+  Object.entries(nodeEls).forEach(([id,n])=>{n.classList.toggle("dim",!used.has(id)); n.classList.toggle("on",used.has(id));});
+  renderCatSide(c,decs);
+}
+
+/* ---------- trace ---------- */
+function clearTrace(resetSide=true){
+  stopPlay(); state.dec=null; state.step=-1; gFlow.innerHTML=""; gBadges.innerHTML="";
+  document.getElementById("flowbar").classList.remove("show"); sel.value="";
+  if(resetSide){ edgeEls.forEach(p=>{p.classList.remove("dim","hl");p.style.stroke="";}); Object.values(nodeEls).forEach(n=>n.classList.remove("dim","on")); renderSide(); }
+}
+function traceDecision(did){
+  stopPlay();
+  state.dec=did; sel.value=did; const d=DEC[did];
+  [...catChips.children].forEach(ch=>ch.classList.toggle("on",ch.dataset.c===d.category));
+  const used=new Set(d.path.map(s=>s.board));
+  edgeEls.forEach(p=>{p.classList.add("dim");p.classList.remove("hl");p.style.stroke="";});
+  Object.entries(nodeEls).forEach(([id,n])=>{n.classList.toggle("dim",!used.has(id));n.classList.toggle("on",used.has(id));});
+  document.getElementById("flowbar").classList.add("show");
+  document.getElementById("fbCat").textContent=`${d.id} · ${CAT[d.category].name}`;
+  document.getElementById("fbName").textContent=d.name;
+  document.getElementById("openDec").href=`decisions.html#${d.id}`;
+  document.getElementById("steps").innerHTML=d.path.map((s,i)=>`<div class="step" data-i="${i}"><div class="n">STEP ${i+1}</div><div class="b">${B[s.board].abbr} · ${B[s.board].name.length>22?B[s.board].name.slice(0,21)+"…":B[s.board].name}</div><span class="role ${s.role}">${s.role.toUpperCase()}</span></div>`).join("");
+  document.querySelectorAll(".step").forEach(s=>s.onclick=()=>{stopPlay();goStep(+s.dataset.i)});
+  renderDecisionSide(d);
+  goStep(d.path.length-1, false);
+  history.replaceState(null,"",`#flow=${did}`);
+}
+function drawFlow(upto){
+  const d=DEC[state.dec]; gFlow.innerHTML=""; gBadges.innerHTML="";
+  for(let i=0;i<d.path.length-1;i++){
+    const a=d.path[i].board,b=d.path[i+1].board; if(a===b) continue;
+    const col=ROLE_COLOR[d.path[i+1].role];
+    const p=el("path",{class:"flow"+(i+1>upto?" future":""),d:curve(a,b,0.22),stroke:col},gFlow);
+    if(i+1<=upto){ // arrow head
+      const len=p.getTotalLength(), e=p.getPointAtLength(len), s=p.getPointAtLength(len-9);
+      const ang=Math.atan2(e.y-s.y,e.x-s.x);
+      const pts=[[e.x,e.y],[e.x-10*Math.cos(ang-0.45),e.y-10*Math.sin(ang-0.45)],[e.x-10*Math.cos(ang+0.45),e.y-10*Math.sin(ang+0.45)]];
+      el("polygon",{points:pts.map(q=>q.join(",")).join(" "),fill:col},gFlow);
+    }
+  }
+  // badges: stack per board
+  const count={};
+  d.path.forEach((s,i)=>{
+    const k=count[s.board]=(count[s.board]||0)+1; const p=pos[s.board];
+    const g=el("g",{class:"badge",transform:`translate(${p.x+NW/2-4-(k-1)*20},${p.y-NH/2})`,opacity:i<=upto?1:.35},gBadges);
+    el("circle",{r:10,fill:ROLE_COLOR[s.role]},g); el("text",{},g).textContent=i+1;
+  });
+}
+function goStep(i, animate=true){
+  const d=DEC[state.dec]; state.step=i; drawFlow(i);
+  document.querySelectorAll(".step").forEach((s,j)=>{s.classList.toggle("cur",j===i);s.classList.toggle("done",j<i)});
+  const cur=document.querySelector(".step.cur"); if(cur){const wrap=document.getElementById("steps"); wrap.scrollTo({left:cur.offsetLeft-wrap.offsetLeft-40,behavior:"smooth"});}
+  Object.values(nodeEls).forEach(n=>n.classList.remove("sel")); nodeEls[d.path[i].board].classList.add("sel");
+  if(animate && i>0 && d.path[i-1].board!==d.path[i].board) pulse(d.path[i-1].board,d.path[i].board,ROLE_COLOR[d.path[i].role]);
+}
+function pulse(a,b,col){
+  const tmp=el("path",{d:curve(a,b,0.22),fill:"none",stroke:"none"},gFlow); const len=tmp.getTotalLength();
+  const dot=el("circle",{r:6,class:"pulse",fill:col},gBadges); const t0=performance.now(), dur=650;
+  (function f(t){const k=Math.min((t-t0)/dur,1);const pt=tmp.getPointAtLength(len*k);dot.setAttribute("cx",pt.x);dot.setAttribute("cy",pt.y);
+    if(k<1)requestAnimationFrame(f);else dot.remove();})(t0);
+}
+const playBtn=document.getElementById("playBtn");
+function stopPlay(){ if(state.timer){clearInterval(state.timer);state.timer=null;} playBtn.textContent="▶ Play route"; }
+playBtn.onclick=()=>{
+  if(state.timer){stopPlay();return;}
+  const d=DEC[state.dec]; let i=0; goStep(0); playBtn.textContent="❚❚ Pause";
+  state.timer=setInterval(()=>{ i++; if(i>=d.path.length){stopPlay();return;} goStep(i); },1100);
+};
+document.getElementById("prevBtn").onclick=()=>{stopPlay(); if(state.step>0)goStep(state.step-1)};
+document.getElementById("nextBtn").onclick=()=>{stopPlay(); const d=DEC[state.dec]; if(state.step<d.path.length-1)goStep(state.step+1)};
+
+/* ---------- side panel ---------- */
+const side=document.getElementById("side");
+function renderSide(){
+  const totalSteps=D.decisions.reduce((a,d)=>a+d.path.length,0);
+  const busiest=D.boards.map(b=>[b,D.decisions.filter(d=>d.path.some(s=>s.board===b.id)).length]).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  side.innerHTML=`<div class="eyebrow">Overview</div><h2 style="margin-top:6px">${D.boards.length} governance bodies</h2>
+   <p class="muted small" style="margin:0">Click any board on the map, choose a decision type above, or pick a specific decision to trace its route.</p>
+   <div class="stat3"><div><b>${D.decisions.length}</b><span>decision types</span></div><div><b>${totalSteps}</b><span>routing steps</span></div><div><b>${Object.keys(agg).length}</b><span>board links</span></div></div>
+   <div class="section-title">Busiest boards</div>
+   ${busiest.map(([b,n])=>`<div class="dec-row" data-b="${b.id}"><span><span class="mono" style="color:var(--accent2)">${b.abbr}</span> · ${b.name}</span><span class="tag">${n}</span></div>`).join("")}`;
+  side.querySelectorAll("[data-b]").forEach(r=>r.onclick=()=>selectBoard(r.dataset.b));
+}
+function renderCatSide(c,decs){
+  side.innerHTML=`<div class="eyebrow" style="color:${CAT[c].color}">Decision type</div><h2 style="margin-top:6px">${CAT[c].name}</h2>
+   <p class="muted small" style="margin:0 0 12px">${decs.length} decision types. Highlighted lines show every board hand-off they use. Select one to trace its route.</p>
+   ${decs.map(d=>`<div class="dec-row" data-d="${d.id}"><span><span class="mono muted">${d.id}</span> ${d.name}</span><span class="tag">${d.path.length} steps</span></div>`).join("")}`;
+  side.querySelectorAll("[data-d]").forEach(r=>r.onclick=()=>traceDecision(r.dataset.d));
+}
+function renderDecisionSide(d){
+  side.innerHTML=`<div class="eyebrow" style="color:${CAT[d.category].color}">${CAT[d.category].name}</div><h2 style="margin-top:6px">${d.name}</h2>
+   <p class="muted small" style="margin:0 0 12px">${d.summary}</p>
+   <dl class="kv"><dt>Threshold</dt><dd>${d.threshold}</dd><dt>Typical cycle</dt><dd>${d.cycleDays} days</dd><dt>Frequency</dt><dd>${d.frequency}</dd></dl>
+   <div class="section"><div class="section-title">Route</div><div class="timeline">
+   ${d.path.map((s,i)=>`<div class="tl-step" data-n="${i+1}" data-i="${i}"><div class="row"><span class="bname">${B[s.board].abbr} · ${B[s.board].name}</span><span class="role ${s.role}">${s.role.toUpperCase()}</span></div>${s.note?`<div class="small muted">${s.note}</div>`:""}</div>`).join("")}
+   </div></div>
+   <button class="btn ghost" id="clr" style="margin-top:8px">Clear trace</button>`;
+  side.querySelectorAll(".tl-step").forEach(s=>s.onclick=()=>{stopPlay();goStep(+s.dataset.i)});
+  side.querySelector("#clr").onclick=()=>{clearTrace();history.replaceState(null,"","#")};
+}
+function selectBoard(bid){
+  const b=B[bid];
+  Object.values(nodeEls).forEach(n=>n.classList.remove("sel")); nodeEls[bid].classList.add("sel");
+  if(!state.dec && !state.cat){
+    edgeEls.forEach(p=>{const hit=p._e.a===bid||p._e.b===bid;p.classList.toggle("dim",!hit);p.classList.toggle("hl",hit);p.style.stroke="";});
+  }
+  const decs=decisionsOfBoard(bid);
+  const roleCount={}; decs.forEach(d=>d.path.filter(s=>s.board===bid).forEach(s=>roleCount[s.role]=(roleCount[s.role]||0)+1));
+  side.innerHTML=`<div class="eyebrow">${b.type} · Tier ${b.tier}</div><h2 style="margin-top:6px">${b.name} <span class="mono muted" style="font-size:14px">(${b.abbr})</span></h2>
+   <p class="small" style="margin:0 0 12px;color:#c3cde0">${b.charter}</p>
+   <dl class="kv"><dt>Chair</dt><dd>${L[b.chair].name}<br><span class="muted small">${L[b.chair].title}</span></dd><dt>Cadence</dt><dd>${b.cadence}</dd><dt>Authority</dt><dd>${b.authority}</dd></dl>
+   <div class="section"><div class="section-title">Role mix across decisions</div><div class="chips">${APP.ROLE_ORDER.filter(r=>roleCount[r]).map(r=>`<span class="role ${r}">${r.toUpperCase()} ×${roleCount[r]}</span>`).join("")}</div></div>
+   <div class="section"><div class="section-title">Decisions routed here (${decs.length}) · click to trace</div>
+   ${decs.map(d=>{const r=d.path.filter(s=>s.board===bid).map(s=>s.role);return `<div class="dec-row" data-d="${d.id}"><span><span class="mono muted">${d.id}</span> ${d.name}</span><span>${[...new Set(r)].map(x=>`<span class="role ${x}">${x.slice(0,3).toUpperCase()}</span>`).join(" ")}</span></div>`}).join("")}</div>
+   <div class="section"><div class="section-title">Members (${b.members.length})</div><div class="grid2">${b.members.map(m=>personCard(m, m===b.chair?'<span class="tag">CHAIR</span>':"")).join("")}</div></div>`;
+  side.querySelectorAll("[data-d]").forEach(r=>r.onclick=()=>traceDecision(r.dataset.d));
+  side.scrollTop=0;
+}
+
+/* ---------- init from hash ---------- */
+function fromHash(){
+  const h=hash();
+  if(h.startsWith("flow=") && DEC[h.slice(5)]) traceDecision(h.slice(5));
+  else if(h.startsWith("cat=") && CAT[h.slice(4)]) setCat(h.slice(4));
+  else if(B[h]) { renderSide(); selectBoard(h); }
+  else renderSide();
+}
+fromHash();
+window.addEventListener("hashchange",fromHash);
+</script>
+</body></html>

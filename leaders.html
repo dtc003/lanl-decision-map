@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>By Leader · Decision Architecture (spoofed LANL model)</title>
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;align-items:start}
+  .roster{padding:12px;position:sticky;top:90px;max-height:calc(100vh - 110px);overflow:auto}
+  .grp{font-family:var(--mono);font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);margin:14px 6px 6px}
+  .lrow{display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+  .lrow:hover{background:var(--panel2)}
+  .lrow.on{background:var(--panel2);border-color:var(--accent)}
+  .lrow .avatar{width:30px;height:30px;font-size:10px}
+  .lrow .n{font-size:13px;line-height:1.2}
+  .lrow .t{font-size:11px;color:var(--muted)}
+  .lrow .cnt{margin-left:auto;font-family:var(--mono);font-size:11px;color:var(--muted)}
+  .hero{padding:20px 22px;display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+  .hero .avatar{width:64px;height:64px;font-size:20px;border-radius:14px}
+  .stats{display:flex;gap:10px;margin-left:auto;flex-wrap:wrap}
+  .stats div{background:var(--bg2);border:1px solid var(--line);border-radius:9px;padding:8px 14px;min-width:96px}
+  .stats b{font-family:var(--mono);font-size:22px;display:block;line-height:1.1}
+  .stats span{font-size:11px;color:var(--muted)}
+  .mapcard{padding:14px 16px;margin-top:14px}
+  svg#cmap{width:100%;height:auto;display:block}
+  .cm-col{font-family:var(--mono);font-size:10px;letter-spacing:.14em;fill:var(--dim)}
+  .cm-link{fill:none;stroke:#2f4160;stroke-width:1.3;transition:.15s}
+  .cm-link.raci-only{stroke-dasharray:3 4}
+  .cm-node rect{fill:var(--panel2);stroke:var(--line2);transition:.15s}
+  .cm-node text{font-size:11.5px;fill:var(--text)}
+  .cm-node .sub{font-size:9.5px;fill:var(--muted);font-family:var(--mono)}
+  .cm-node{cursor:pointer}
+  .cm-dim{opacity:.15}
+  .cm-hl{stroke:var(--accent)!important;stroke-width:2!important}
+  .cm-node.cm-on rect{stroke:var(--accent)}
+  .dlist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:12px}
+  .dc{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px 14px;text-decoration:none;display:flex;flex-direction:column;gap:8px;border-left:3px solid var(--c)}
+  .dc:hover{border-color:var(--line2);border-left-color:var(--c)}
+  .dc .h{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .dc .nm{font-size:13.5px;font-weight:500;line-height:1.3}
+  .dc .bs{display:flex;flex-wrap:wrap;gap:4px}
+  .bpill{font-family:var(--mono);font-size:10.5px;padding:2px 6px;border-radius:4px;border:1px solid var(--line2);color:var(--muted)}
+  .bpill.mine{border-color:var(--accent2);color:var(--accent2);background:#7a9cf015}
+  .tabs{display:flex;gap:6px;margin-top:18px}
+  @media (max-width:1000px){.layout{grid-template-columns:1fr}.roster{position:static;max-height:340px}}
+</style>
+</head>
+<body data-page="leaders">
+<main>
+  <div class="page-head">
+    <div><div class="eyebrow">View 03 · By Leader</div><h1>Who touches what</h1>
+      <p class="lede">Pick a leader to see the boards they sit on, the decisions they hold a RACI role in, and how those decisions connect back through their boards.</p></div>
+  </div>
+  <div class="layout">
+    <aside class="panel roster"><input class="input" id="q" placeholder="Search leaders…" style="width:100%;min-width:0"><div id="list"></div></aside>
+    <section id="detail"></section>
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const {D,B,L,DEC,CAT,initials,boardsOfLeader,decisionsOfLeader,hash,RACI_LABEL} = APP;
+const ORG_ORDER=["Governance","Director's Office","DDST&E","DDW","DDOPS","External (NNSA)"];
+const ORG_LABEL={"Governance":"Contractor governance","Director's Office":"Director's Office","DDST&E":"Science, Technology & Engineering","DDW":"Weapons","DDOPS":"Operations","External (NNSA)":"Federal (NNSA)"};
+let cur=null, rfilter=null;
+
+function renderList(q=""){
+  q=q.toLowerCase();
+  document.getElementById("list").innerHTML=ORG_ORDER.map(o=>{
+    const ppl=D.leaders.filter(l=>l.org===o&&(l.name+l.title+l.short).toLowerCase().includes(q));
+    if(!ppl.length) return "";
+    return `<div class="grp">${ORG_LABEL[o]}</div>`+ppl.map(l=>`<div class="lrow ${l.id===cur?'on':''}" data-id="${l.id}"><div class="avatar">${initials(l.name)}</div><div><div class="n">${l.name}</div><div class="t">${l.short}</div></div><span class="cnt">${decisionsOfLeader(l.id).length}</span></div>`).join("");
+  }).join("");
+  document.querySelectorAll(".lrow").forEach(r=>r.onclick=()=>select(r.dataset.id));
+}
+document.getElementById("q").oninput=e=>renderList(e.target.value);
+
+function select(id){
+  cur=id; rfilter=null; renderList(document.getElementById("q").value);
+  history.replaceState(null,"",`#${id}`);
+  const p=L[id], boards=boardsOfLeader(id), decs=decisionsOfLeader(id);
+  const chairs=boards.filter(b=>b.chair===id);
+  const acc=decs.filter(x=>x.raci==="A").length;
+  const mgr=p.reportsTo?L[p.reportsTo]:null;
+  const reports=D.leaders.filter(l=>l.reportsTo===id);
+  document.getElementById("detail").innerHTML=`
+   <div class="panel hero"><div class="avatar">${initials(p.name)}</div>
+     <div style="min-width:240px;flex:1"><div class="eyebrow">${ORG_LABEL[p.org]}</div><h2 style="margin:4px 0 2px;font-size:22px">${p.name}</h2><div class="muted">${p.title}</div>
+     <p class="small" style="margin:8px 0 0;color:#c3cde0;max-width:560px">${p.bio}</p>
+     <div class="small muted" style="margin-top:8px">${mgr?`Reports to <a href="#${mgr.id}" data-go="${mgr.id}">${mgr.name}</a>`:""}${reports.length?` ${mgr?"·":""} Direct reports: ${reports.map(r=>`<a href="#${r.id}" data-go="${r.id}">${r.short}</a>`).join(", ")}`:""}</div></div>
+     <div class="stats"><div><b>${boards.length}</b><span>boards</span></div><div><b>${chairs.length}</b><span>chairs</span></div><div><b>${decs.length}</b><span>decisions</span></div><div><b>${acc}</b><span>accountable</span></div></div>
+   </div>
+   <div class="panel mapcard"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+      <h3 style="margin:0">Connection map</h3>
+      <div class="legend"><span><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="#2f4160" stroke-width="2"/></svg>via a board they sit on</span><span><svg width="26" height="6"><line x1="0" y1="3" x2="26" y2="3" stroke="#2f4160" stroke-width="2" stroke-dasharray="3 4"/></svg>direct RACI role only</span><span class="small">Hover to trace · click to open</span></div></div>
+      <svg id="cmap"></svg></div>
+   <div class="tabs" id="rtabs"><span class="chip on" data-r="">All decisions</span>${["A","R","C","I"].map(k=>`<span class="chip" data-r="${k}"><span class="raci ${k}" style="width:16px;height:16px;font-size:9px">${k}</span>${RACI_LABEL[k]}</span>`).join("")}<span class="chip" data-r="via">Board only (no RACI)</span><span class="small muted" style="margin-left:auto;align-self:center">Blue board tags = boards this leader sits on</span></div>
+   <div class="dlist" id="dlist"></div>`;
+  document.querySelectorAll("[data-go]").forEach(a=>a.onclick=e=>{e.preventDefault();select(a.dataset.go)});
+  document.getElementById("rtabs").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;rfilter=c.dataset.r||null;[...e.currentTarget.children].forEach(x=>x.classList.toggle("on",x===c));renderDecs(id,decs);};
+  drawMap(id,boards,decs); renderDecs(id,decs);
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+
+function renderDecs(id,decs){
+  const myB=new Set(boardsOfLeader(id).map(b=>b.id));
+  const order={A:0,R:1,C:2,I:3};
+  const list=decs.filter(x=>!rfilter||(rfilter==="via"?!x.raci:x.raci===rfilter)).sort((a,b)=>(order[a.raci]??9)-(order[b.raci]??9));
+  document.getElementById("dlist").innerHTML=list.map(({d,raci})=>{
+    const bs=[...new Set(d.path.map(s=>s.board))];
+    return `<a class="dc" style="--c:${CAT[d.category].color}" href="decisions.html#${d.id}">
+      <div class="h"><div><div class="tag" style="display:inline-block;margin-bottom:4px">${d.id} · ${CAT[d.category].name}</div><div class="nm">${d.name}</div></div>${raci?`<span class="raci ${raci}" title="${RACI_LABEL[raci]}">${raci}</span>`:`<span class="tag" title="Sits on a board in the route but holds no RACI role">BOARD</span>`}</div>
+      <div class="bs">${bs.map(b=>`<span class="bpill ${myB.has(b)?'mine':''}" title="${B[b].name}">${B[b].abbr}</span>`).join("")}</div></a>`}).join("")||`<p class="muted">None.</p>`;
+}
+
+function drawMap(id,boards,decs){
+  const svg=document.getElementById("cmap"); svg.innerHTML="";
+  const NS="http://www.w3.org/2000/svg"; const el=(t,a={},p=svg)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);p.appendChild(e);return e;};
+  const W=960, rowH=34, top=40;
+  const n=Math.max(boards.length,decs.length,3); const H=top+n*rowH+10;
+  svg.setAttribute("viewBox",`0 0 ${W} ${H}`);
+  const xL=20, xB=300, xD=600, bw=210, dw=340, nh=26;
+  el("text",{class:"cm-col",x:xL,y:20}).textContent="LEADER";
+  el("text",{class:"cm-col",x:xB,y:20}).textContent=`BOARDS (${boards.length})`;
+  el("text",{class:"cm-col",x:xD,y:20}).textContent=`DECISIONS (${decs.length})`;
+  const yOf=(i,cnt)=>top+(n*rowH-cnt*rowH)/2+i*rowH+rowH/2;
+  const ly=top+n*rowH/2;
+  const gl=el("g"), gn=el("g");
+  const bY={}; boards.forEach((b,i)=>bY[b.id]=yOf(i,boards.length));
+  const dY={}; decs.forEach((x,i)=>dY[x.d.id]=yOf(i,decs.length));
+  const links=[];
+  const cv=(x1,y1,x2,y2)=>`M${x1},${y1} C${(x1+x2)/2},${y1} ${(x1+x2)/2},${y2} ${x2},${y2}`;
+  boards.forEach(b=>links.push({el:el("path",{class:"cm-link",d:cv(xL+200,ly,xB,bY[b.id])},gl),b:b.id,d:null}));
+  decs.forEach(x=>{
+    if(x.via.length) x.via.forEach(b=>links.push({el:el("path",{class:"cm-link",d:cv(xB+bw,bY[b],xD,dY[x.d.id])},gl),b,d:x.d.id}));
+    else links.push({el:el("path",{class:"cm-link raci-only",d:cv(xL+200,ly,xD,dY[x.d.id])},gl),b:null,d:x.d.id});
+  });
+  // leader node
+  const p=L[id]; const lg=el("g",{class:"cm-node"},gn);
+  el("rect",{x:xL,y:ly-24,width:200,height:48,rx:10,style:"stroke:var(--accent)"},lg);
+  el("text",{x:xL+12,y:ly-4},lg).textContent=p.name;
+  el("text",{class:"sub",x:xL+12,y:ly+12},lg).textContent=p.short;
+  const nodes=[];
+  boards.forEach(b=>{const g=el("g",{class:"cm-node"},gn); const y=bY[b.id];
+    el("rect",{x:xB,y:y-nh/2,width:bw,height:nh,rx:6},g);
+    el("text",{x:xB+10,y:y+4},g).textContent=(b.chair===id?"★ ":"")+b.abbr+" · "+(b.name.length>22?b.name.slice(0,21)+"…":b.name);
+    g.onmouseenter=()=>hl({b:b.id}); g.onmouseleave=unhl; g.onclick=()=>location.href=`boards.html#${b.id}`; nodes.push({g,b:b.id});});
+  decs.forEach(x=>{const g=el("g",{class:"cm-node"},gn); const y=dY[x.d.id];
+    el("rect",{x:xD,y:y-nh/2,width:dw,height:nh,rx:6,style:`stroke-left:0`},g);
+    el("rect",{x:xD,y:y-nh/2,width:3,height:nh,fill:CAT[x.d.category].color,style:"stroke:none"},g);
+    if(x.raci){ el("rect",{x:xD+dw-26,y:y-9,width:18,height:18,rx:4,fill:{R:"#7a9cf0",A:"#e8833a",C:"#d7b65d",I:"#6b7a95"}[x.raci],style:"stroke:none"},g);
+      el("text",{x:xD+dw-17,y:y+4,"text-anchor":"middle",style:"font-family:var(--mono);font-size:10px;font-weight:600;fill:#0a0f18"},g).textContent=x.raci; }
+    el("text",{x:xD+12,y:y+4},g).textContent=(x.d.name.length>44?x.d.name.slice(0,43)+"…":x.d.name);
+    g.onmouseenter=()=>hl({d:x.d.id}); g.onmouseleave=unhl; g.onclick=()=>location.href=`decisions.html#${x.d.id}`; nodes.push({g,d:x.d.id});});
+  function hl({b,d}){
+    const keepB=new Set(), keepD=new Set();
+    if(b){keepB.add(b); links.forEach(l=>{if(l.b===b&&l.d)keepD.add(l.d)});}
+    if(d){keepD.add(d); links.forEach(l=>{if(l.d===d&&l.b)keepB.add(l.b)});}
+    links.forEach(l=>{const on=(l.d?keepD.has(l.d)&&(l.b?keepB.has(l.b):true):keepB.has(l.b)); l.el.classList.toggle("cm-dim",!on); l.el.classList.toggle("cm-hl",on);});
+    nodes.forEach(nd=>{const on=nd.b?keepB.has(nd.b):keepD.has(nd.d); nd.g.classList.toggle("cm-dim",!on); nd.g.classList.toggle("cm-on",on);});
+  }
+  function unhl(){links.forEach(l=>l.el.classList.remove("cm-dim","cm-hl"));nodes.forEach(nd=>nd.g.classList.remove("cm-dim","cm-on"));}
+}
+
+renderList();
+select(L[hash()]?hash():"DIR");
+window.addEventListener("hashchange",()=>{if(L[hash()]&&hash()!==cur)select(hash())});
+</script>
+</body></html>

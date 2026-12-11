@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Decision Architecture Map · Spoofed LANL Model · Dallin Christensen</title>
+<meta name="description" content="Portfolio piece: an interactive decision-architecture map for a national laboratory, built on a synthetic dataset.">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .hero{display:grid;grid-template-columns:1.25fr 1fr;gap:28px;align-items:center;padding:18px 0 30px}
+  .hero h1{font-size:44px;line-height:1.08;letter-spacing:-.02em;margin:10px 0 14px}
+  .hero h1 em{font-style:normal;color:var(--accent)}
+  .hero p{color:#b7c3d8;font-size:16px;max-width:620px}
+  .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:22px;max-width:620px}
+  .kpis div{border-top:1px solid var(--line2);padding-top:10px}
+  .kpis b{font-family:var(--mono);font-size:28px;font-weight:500;display:block}
+  .kpis span{font-size:12px;color:var(--muted)}
+  .stack{padding:18px}
+  .stack .lvl{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:var(--bg2);margin-bottom:8px;text-decoration:none;transition:.15s}
+  .stack .lvl:hover{border-color:var(--muted);transform:translateX(3px)}
+  .stack .lvl .ix{font-family:var(--mono);font-size:10.5px;color:var(--dim);width:22px}
+  .stack .lvl .nm{font-size:13.5px;font-weight:500;flex:1}
+  .stack .lvl .ct{display:flex;gap:4px}
+  .stack .lvl .ct span{font-family:var(--mono);font-size:10px;padding:2px 5px;border-radius:3px;background:var(--panel2);color:var(--accent2)}
+  .views{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:10px 0 36px}
+  .view{padding:20px;text-decoration:none;display:flex;flex-direction:column;gap:8px;transition:.15s;min-height:190px}
+  .view:hover{border-color:var(--accent);transform:translateY(-2px)}
+  .view .num{font-family:var(--mono);color:var(--accent);font-size:12px}
+  .view h3{font-size:19px;margin:0}
+  .view p{color:var(--muted);font-size:13.5px;margin:0}
+  .view .go{margin-top:auto;font-size:13px;color:var(--accent2)}
+  .two{display:grid;grid-template-columns:1.1fr 1fr;gap:18px;margin-bottom:30px}
+  .org{padding:20px}
+  .org-row{display:flex;justify-content:center;gap:8px;flex-wrap:wrap;position:relative}
+  .org-box{background:var(--bg2);border:1px solid var(--line2);border-radius:8px;padding:7px 10px;text-align:center;text-decoration:none;min-width:94px;transition:.15s}
+  .org-box:hover{border-color:var(--accent)}
+  .org-box .a{font-family:var(--mono);font-size:11.5px;font-weight:600;color:var(--accent2)}
+  .org-box .b{font-size:10.5px;color:var(--muted);line-height:1.2}
+  .org-box.top{border-color:var(--accent)}
+  .org-box.top .a{color:var(--accent)}
+  .vline{width:1px;height:16px;background:var(--line2);margin:0 auto}
+  .branches{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;border-top:1px solid var(--line2);padding-top:14px;position:relative}
+  .branch{display:flex;flex-direction:column;align-items:center;gap:6px}
+  .branch .org-box{width:100%}
+  .branch .org-box.dep{border-color:var(--accent2)}
+  .heat{padding:20px;overflow-x:auto}
+  table.hm{border-collapse:separate;border-spacing:3px;font-size:11.5px;width:100%}
+  table.hm th{font-weight:500;color:var(--muted);text-align:left;white-space:nowrap;padding-right:8px}
+  table.hm thead th{font-family:var(--mono);font-size:10px;writing-mode:vertical-rl;transform:rotate(180deg);height:108px;text-align:left;padding:0 0 4px}
+  table.hm td{width:34px;height:24px;border-radius:4px;text-align:center;font-family:var(--mono);font-size:10.5px;cursor:pointer;color:#0a0f18;font-weight:600}
+  table.hm td.z{background:#111a29;color:transparent;cursor:default}
+  .how{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:30px}
+  .how .panel{padding:16px}
+  .how .panel p{font-size:13px;color:var(--muted);margin:0}
+  .note{padding:18px 20px;border-left:3px solid var(--accent);font-size:13.5px;color:#b7c3d8}
+  .note a{color:var(--accent2)}
+  @media (max-width:1000px){.hero,.two{grid-template-columns:1fr}.views,.how{grid-template-columns:1fr}.hero h1{font-size:34px}}
+</style>
+</head>
+<body data-page="home">
+<main>
+  <section class="hero">
+    <div>
+      <div class="eyebrow">Portfolio · Governance & decision-rights mapping</div>
+      <h1>Decision architecture of a <em>national laboratory</em>, made navigable.</h1>
+      <p>An interactive model of how institutional decisions move through boards, councils and leaders at an FFRDC. It recreates a tool built during an internship. The original data was confidential, so this version uses a <b>synthetic dataset</b> loosely shaped around Los Alamos National Laboratory's publicly posted org structure.</p>
+      <div class="kpis" id="kpis"></div>
+    </div>
+    <div class="panel stack" id="stack"><div class="section-title">Governance stack · click to explore</div></div>
+  </section>
+
+  <div class="views">
+    <a class="panel view" href="boards.html"><span class="num">01</span><h3>By Board</h3><p>A tiered network of governance bodies. Pick a decision type and watch it hop from board to board, with each step's role: initiate, review, recommend, decide, approve or inform.</p><span class="go">Open board map →</span></a>
+    <a class="panel view" href="decisions.html"><span class="num">02</span><h3>By Decision</h3><p>A filterable card catalog of decision types. Each card opens to show its threshold, cycle time, full route, the boards that touch it, and the leaders by RACI role.</p><span class="go">Open decision catalog →</span></a>
+    <a class="panel view" href="leaders.html"><span class="num">03</span><h3>By Leader</h3><p>Every leader's footprint: boards they sit on or chair, the decisions they touch, and a connection map that traces each decision back through their boards.</p><span class="go">Open leader view →</span></a>
+  </div>
+
+  <div class="two">
+    <div class="panel org">
+      <div class="section-title">Line organization (structure from public org chart · names fictional)</div>
+      <div id="org"></div>
+    </div>
+    <div class="panel heat">
+      <div class="section-title">Where each decision type routes · steps per board</div>
+      <table class="hm" id="hm"></table>
+      <p class="small muted" style="margin:10px 0 0">Click a cell to open that decision type on the board map.</p>
+    </div>
+  </div>
+
+  <h2>How to read the model</h2>
+  <div class="how">
+    <div class="panel"><h3>Boards</h3><p>Standing governance bodies in five tiers: federal oversight, contractor governance, executive, councils and review boards. Each has a chair, members, cadence and an authority level.</p></div>
+    <div class="panel"><h3>Decisions</h3><p>Recurring decision <i>types</i>, not single events. Each has a threshold that triggers it, an assumed cycle time, and an ordered route through the boards.</p></div>
+    <div class="panel"><h3>Route roles</h3><p><span class="role Initiate">INIT</span> <span class="role Review">REV</span> <span class="role Recommend">REC</span> <span class="role Decide">DEC</span> <span class="role Approve">APP</span> <span class="role Inform">INF</span>: what a board does at each step of a decision's path.</p></div>
+    <div class="panel"><h3>RACI</h3><p><span class="raci R">R</span> Responsible · <span class="raci A">A</span> Accountable · <span class="raci C">C</span> Consulted · <span class="raci I">I</span> Informed: each leader's personal role on a decision.</p></div>
+  </div>
+
+  <div class="panel note">
+    <b>About the data.</b> Two parts come from public sources: the directorate layout (a Director's Office with Deputy Lab Directors for Science, Technology &amp; Engineering, Weapons and Operations, each over Associate Lab Directors) and the fact that a managing contractor with its own board runs the Lab for NNSA. <b>Everything else is invented</b> to show the method: every board below the contractor board, every charter, membership, threshold, cycle time, route, RACI assignment and person name. Public references used for the structure: <span id="srcs"></span>.
+  </div>
+</main>
+<script src="data.js"></script>
+<script src="assets/common.js"></script>
+<script>
+const {D,B,L,CAT} = APP;
+const avg=Math.round(D.decisions.reduce((a,d)=>a+d.cycleDays,0)/D.decisions.length);
+document.getElementById("kpis").innerHTML=[[D.boards.length,"boards & councils"],[D.decisions.length,"decision types"],[D.leaders.length,"leaders"],[avg+"d","avg. cycle time"]].map(([a,b])=>`<div><b>${a}</b><span>${b}</span></div>`).join("");
+
+const tierNames=["Federal oversight","Contractor governance","Executive","Councils","Review boards"];
+document.getElementById("stack").innerHTML+=tierNames.map((t,i)=>`<a class="lvl" href="boards.html#${D.boards.find(b=>b.tier===i).id}"><span class="ix">T${i}</span><span class="nm">${t}</span><span class="ct">${D.boards.filter(b=>b.tier===i).map(b=>`<span>${b.abbr}</span>`).join("")}</span></a>`).join("");
+
+const box=(id,cls="")=>`<a class="org-box ${cls}" href="leaders.html#${id}"><div class="a">${L[id].short}</div><div class="b">${L[id].name}</div></a>`;
+document.getElementById("org").innerHTML=`
+  <div class="org-row">${box("TRIADCHAIR")}</div><div class="vline"></div>
+  <div class="org-row">${box("DIR","top")}</div><div class="vline"></div>
+  <div class="org-row" style="margin-bottom:14px">${box("SD")}${box("GC")}${box("CSO")}</div>
+  <div class="branches">${["DDSTE","DDW","DDOPS"].map(dd=>`<div class="branch">${box(dd,"dep")}${D.leaders.filter(l=>l.reportsTo===dd).map(l=>box(l.id)).join("")}</div>`).join("")}</div>`;
+
+const cats=D.categories;
+let html=`<thead><tr><th></th>${cats.map(c=>`<th style="color:${c.color}">${c.name}</th>`).join("")}</tr></thead><tbody>`;
+D.boards.forEach(b=>{
+  html+=`<tr><th><span class="mono" style="color:var(--accent2)">${b.abbr}</span> <span class="muted">${b.name.length>26?b.name.slice(0,25)+"…":b.name}</span></th>`;
+  cats.forEach(c=>{const n=D.decisions.filter(d=>d.category===c.id).reduce((a,d)=>a+d.path.filter(s=>s.board===b.id).length,0);
+    html+= n?`<td style="background:${c.color};opacity:${.35+Math.min(n,5)*.13}" data-c="${c.id}" title="${b.abbr} × ${c.name}: ${n} steps">${n}</td>`:`<td class="z">·</td>`;});
+  html+="</tr>";
+});
+document.getElementById("hm").innerHTML=html+"</tbody>";
+document.querySelectorAll("#hm td[data-c]").forEach(td=>td.onclick=()=>location.href=`boards.html#cat=${td.dataset.c}`);
+document.getElementById("srcs").innerHTML=D.meta.sources.map(s=>`<a href="${s.url}" target="_blank" rel="noopener">${s.label}</a>`).join(" · ");
+</script>
+</body></html>
