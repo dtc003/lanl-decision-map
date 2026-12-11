@@ -1,5 +1,7 @@
 # Decision Architecture Map — spoofed LANL model
 
+**Live site:** https://lanl-decision-architecture.vercel.app
+
 An interactive map of how institutional decisions move through boards, councils and leaders at a federally funded research and development center (FFRDC).
 
 > **Disclaimer:** This is a portfolio representation of work by Dallin Christensen. The original tool was built during an internship on confidential data. This version uses a **synthetic dataset**. Only the high-level directorate layout follows Los Alamos National Laboratory's public org chart. All boards below the contractor board, and all charters, decision rights, thresholds, cycle times and person names, are invented. Nothing here reflects LANL's actual governance.
